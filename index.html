@@ -266,8 +266,37 @@
                 CLOCK OUT
               </button>
             </div>
-            <p class="text-[11px] font-semibold text-slate-500 text-center mt-4">
-              Overtime Rules: Regular days 1× (first 8h) / 1.5× (after 8h) • Grenada Holidays 2× • NIS Deduction: 6% of Gross Pay
+
+            <!-- Meal Break / Pause Shift Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mt-3">
+              <button type="button" id="btn-break-start"
+                class="keypad-btn h-12 sm:h-14 rounded-2xl bg-seacat-yellow hover:bg-yellow-300 border-2 border-amber-500 text-navy-950 shadow flex items-center justify-center gap-2 text-sm sm:text-base font-black tracking-wide">
+                ⏸ START MEAL BREAK
+              </button>
+              <button type="button" id="btn-break-end"
+                class="keypad-btn h-12 sm:h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-500 border-2 border-emerald-800 text-white shadow flex items-center justify-center gap-2 text-sm sm:text-base font-black tracking-wide">
+                ▶ RESUME SHIFT
+              </button>
+            </div>
+
+            <!-- Live Floor Status Card -->
+            <div class="mt-4 grid grid-cols-3 gap-2.5 text-center">
+              <div class="rounded-xl bg-emerald-50 border border-emerald-200 py-2">
+                <div id="live-on-shift" class="text-xl font-black text-emerald-700">0</div>
+                <div class="text-[10px] font-extrabold uppercase text-emerald-800">On Shift</div>
+              </div>
+              <div class="rounded-xl bg-amber-50 border border-amber-200 py-2">
+                <div id="live-on-break" class="text-xl font-black text-amber-600">0</div>
+                <div class="text-[10px] font-extrabold uppercase text-amber-800">On Break</div>
+              </div>
+              <div class="rounded-xl bg-slate-200 border border-slate-300 py-2">
+                <div id="live-clocked-out" class="text-xl font-black text-navy-900">0</div>
+                <div class="text-[10px] font-extrabold uppercase text-slate-600">Clocked Out</div>
+              </div>
+            </div>
+
+            <p id="kiosk-rules-note" class="text-[11px] font-semibold text-slate-500 text-center mt-3">
+              Overtime Rules: Regular days 1× (first 8h) / 1.5× (after 8h) • Grenada Holidays 2× • NIS Deduction: 6.25% of Gross Pay
             </p>
           </div>
         </div>
@@ -320,6 +349,65 @@
     </div>
   </div>
 
+  <!-- Missed Punch Modal -->
+  <div id="modal-missed-punch" class="hidden fixed inset-0 z-[75] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-navy-900 border-2 border-seacat-yellow shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-navy-950 border-b border-navy-700">
+        <h3 class="text-lg font-black text-seacat-yellow">⚠️ Missed Clock-In Detected</h3>
+      </div>
+      <div class="p-6 space-y-4">
+        <p id="missed-punch-msg" class="text-sm font-medium text-slate-200"></p>
+        <input type="hidden" id="missed-punch-emp-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">What time did you start your shift today?</label>
+          <input type="time" id="missed-punch-time" value="09:00" class="w-full rounded-xl bg-navy-950 border border-navy-600 px-4 py-3 text-white font-bold" />
+        </div>
+        <div class="flex justify-end gap-3">
+          <button type="button" id="btn-missed-cancel" class="px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white font-bold text-sm">Cancel</button>
+          <button type="button" id="btn-missed-submit" class="px-5 py-2.5 rounded-xl bg-seacat-yellow hover:bg-yellow-300 text-navy-950 font-black text-sm">Submit as Pending Approval</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit / Add Manual Punch Modal -->
+  <div id="modal-edit-punch" class="hidden fixed inset-0 z-[75] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-navy-900 border-2 border-seacat-yellow shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-navy-950 border-b border-navy-700 flex items-center justify-between">
+        <h3 id="edit-punch-title" class="text-lg font-black text-white">Edit Punch</h3>
+        <button type="button" id="btn-close-edit-punch" class="w-9 h-9 rounded-full bg-navy-800 hover:bg-seacat-red text-white font-bold">✕</button>
+      </div>
+      <form id="form-edit-punch" class="p-5 space-y-3">
+        <input type="hidden" id="edit-punch-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">Employee</label>
+          <select id="edit-punch-emp" class="w-full rounded-xl bg-navy-950 border border-navy-600 px-3 py-2.5 text-sm text-white"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">Type</label>
+          <select id="edit-punch-type" class="w-full rounded-xl bg-navy-950 border border-navy-600 px-3 py-2.5 text-sm text-white">
+            <option value="IN">IN (Clock In)</option>
+            <option value="BREAK_START">BREAK_START (Start Meal Break)</option>
+            <option value="BREAK_END">BREAK_END (Resume Shift)</option>
+            <option value="OUT">OUT (Clock Out)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">Date &amp; Time</label>
+          <input type="datetime-local" id="edit-punch-dt" required class="w-full rounded-xl bg-navy-950 border border-navy-600 px-3 py-2.5 text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">Adjustment Note</label>
+          <input type="text" id="edit-punch-note" placeholder="e.g. Forgot to clock out" class="w-full rounded-xl bg-navy-950 border border-navy-600 px-3 py-2.5 text-sm text-white" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btn-cancel-edit-punch" class="px-4 py-2 rounded-xl bg-navy-800 text-white font-bold text-sm">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-seacat-yellow text-navy-950 font-black text-sm">Save Punch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="modal-admin-panel" class="hidden fixed inset-0 z-50 bg-navy-950/95 backdrop-blur-md overflow-y-auto">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
       <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b-2 border-seacat-yellow/50 mb-5">
@@ -355,24 +443,42 @@
             <button type="button" id="btn-refresh-payroll" class="px-4 py-2 rounded-xl bg-navy-700 hover:bg-navy-600 text-white font-bold text-sm">Calculate</button>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button type="button" id="btn-export-csv" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow">Export CSV (Excel Formulas)</button>
+            <button type="button" id="btn-export-csv" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow">Export CSV (Excel)</button>
             <button type="button" id="btn-email-report" class="px-4 py-2.5 rounded-xl bg-seacat-yellow hover:bg-yellow-300 text-navy-950 font-extrabold text-xs sm:text-sm shadow">Email Payroll Report</button>
           </div>
         </div>
+
+        <!-- Payroll Approval Gate Banner -->
+        <div id="payroll-status-banner" class="rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 bg-amber-950/40 border-amber-500/60">
+          <div class="flex items-center gap-3">
+            <span id="payroll-status-badge" class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-500 text-navy-950">DRAFT</span>
+            <div>
+              <p id="payroll-status-title" class="text-sm font-black text-white">Payroll Period Not Authorized Yet</p>
+              <p id="payroll-status-desc" class="text-xs text-slate-300">Individual Payslip email buttons are locked until you authorize and finalize this payroll period.</p>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="btn-finalize-payroll" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm shadow">✓ Authorize &amp; Finalize Payroll</button>
+            <button type="button" id="btn-unlock-payroll" class="hidden px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-500 text-slate-200 font-bold text-xs sm:text-sm">Unlock / Edit</button>
+          </div>
+        </div>
+
         <div id="payroll-summary-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"></div>
         <div class="rounded-2xl bg-navy-900 border border-navy-700 overflow-hidden shadow-xl">
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-sm">
               <thead>
                 <tr class="bg-navy-950 text-seacat-yellow text-xs uppercase tracking-wider border-b border-navy-700">
-                  <th class="px-4 py-3">Employee</th>
+                  <th class="px-4 py-3">Employee / NIS #</th>
                   <th class="px-4 py-3 text-right">Rate (XCD)</th>
                   <th class="px-4 py-3 text-right">Reg Hrs (1×)</th>
                   <th class="px-4 py-3 text-right">OT Hrs (1.5×)</th>
                   <th class="px-4 py-3 text-right">Holiday (2×)</th>
                   <th class="px-4 py-3 text-right">Gross (XCD)</th>
-                  <th class="px-4 py-3 text-right">NIS (6%)</th>
+                  <th class="px-4 py-3 text-right" id="th-nis-emp">NIS Emp (6.25%)</th>
+                  <th class="px-4 py-3 text-right" id="th-nis-empr">NIS Empr (7.25%)</th>
                   <th class="px-4 py-3 text-right">Net Pay (XCD)</th>
+                  <th class="px-4 py-3 text-right">Payslip</th>
                 </tr>
               </thead>
               <tbody id="payroll-tbody" class="divide-y divide-navy-800"></tbody>
@@ -387,9 +493,12 @@
           <form id="employee-form" class="space-y-3.5">
             <input type="hidden" id="emp-editing-id" />
             <div>
-              <label class="block text-xs font-bold text-slate-300 mb-1">4-Digit ID / PIN *</label>
-              <input type="text" id="emp-pin" maxlength="4" pattern="\d{4}" placeholder="e.g. 1001" required
-                class="w-full rounded-xl bg-navy-950 border border-navy-600 px-3.5 py-2.5 text-sm font-bold text-white tracking-widest" />
+              <label class="block text-xs font-bold text-slate-300 mb-1">4-Digit ID / PIN * (Auto-generated)</label>
+              <div class="flex gap-2">
+                <input type="text" id="emp-pin" maxlength="4" pattern="\d{4}" placeholder="e.g. 1001" required
+                  class="flex-1 rounded-xl bg-navy-950 border border-navy-600 px-3.5 py-2.5 text-sm font-bold text-white tracking-widest" />
+                <button type="button" id="btn-gen-emp-pin" class="px-3 py-2 rounded-xl bg-navy-700 hover:bg-navy-600 text-seacat-yellow font-bold text-xs whitespace-nowrap">↻ New PIN</button>
+              </div>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">Full Name *</label>
@@ -399,6 +508,16 @@
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">Hourly Rate (XCD) *</label>
               <input type="number" step="0.01" min="0" id="emp-rate" placeholder="e.g. 18.00" required
+                class="w-full rounded-xl bg-navy-950 border border-navy-600 px-3.5 py-2.5 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">NIS Number</label>
+              <input type="text" id="emp-nis" placeholder="e.g. 123456-7"
+                class="w-full rounded-xl bg-navy-950 border border-navy-600 px-3.5 py-2.5 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">Email (for automatic Payslip)</label>
+              <input type="email" id="emp-email" placeholder="employee@email.com"
                 class="w-full rounded-xl bg-navy-950 border border-navy-600 px-3.5 py-2.5 text-sm text-white" />
             </div>
             <div>
@@ -427,7 +546,7 @@
             <h3 class="text-sm font-extrabold uppercase tracking-wider text-white">Staff Directory</h3>
             <span id="emp-count-badge" class="text-xs font-bold text-seacat-yellow">0 employees</span>
           </div>
-          <div id="employees-list" class="p-4 space-y-2.5 max-h-[520px] overflow-y-auto"></div>
+          <div id="employees-list" class="p-4 space-y-2.5 max-h-[580px] overflow-y-auto"></div>
         </div>
       </section>
 
@@ -465,9 +584,16 @@
       </section>
 
       <section id="tab-punches" class="admin-tab-content hidden space-y-4">
+        <div id="punch-alerts-box" class="hidden rounded-2xl bg-red-950/60 border border-seacat-red p-4 space-y-2">
+          <h4 class="text-xs font-extrabold uppercase text-seacat-yellow">Alerts &amp; Pending Missed Punches</h4>
+          <div id="punch-alerts-list" class="space-y-1.5"></div>
+        </div>
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs sm:text-sm font-semibold text-slate-300">All recorded Clock In &amp; Clock Out events stored locally.</p>
-          <button type="button" id="btn-clear-punches" class="px-4 py-2 rounded-xl bg-seacat-red hover:bg-seacat-crimson text-white font-extrabold text-xs">Clear All Punch History</button>
+          <p class="text-xs sm:text-sm font-semibold text-slate-300">All recorded Clock In, Meal Break &amp; Clock Out events.</p>
+          <div class="flex gap-2">
+            <button type="button" id="btn-add-manual-punch" class="px-4 py-2 rounded-xl bg-seacat-yellow hover:bg-yellow-300 text-navy-950 font-black text-xs">+ Add Manual Punch</button>
+            <button type="button" id="btn-clear-punches" class="px-4 py-2 rounded-xl bg-seacat-red hover:bg-seacat-crimson text-white font-extrabold text-xs">Clear All History</button>
+          </div>
         </div>
         <div class="rounded-2xl bg-navy-900 border border-navy-700 overflow-hidden shadow-xl">
           <div class="overflow-x-auto max-h-[520px] overflow-y-auto">
@@ -520,10 +646,30 @@
           </form>
         </div>
 
+        <div class="rounded-2xl bg-navy-900 border border-navy-700 p-5">
+          <h3 class="text-lg font-black text-seacat-yellow mb-2">NIS Contribution Rates (%)</h3>
+          <p class="text-xs text-slate-300 mb-4">Editable percentages used in Payroll, Excel/CSV exports, and Payslips. (Default: 6.25% Employee / 7.25% Employer)</p>
+          <form id="form-nis-settings" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">NIS Employee (%)</label>
+                <input type="number" step="0.01" min="0" max="50" id="setting-nis-emp" required
+                  class="w-full rounded-xl bg-navy-950 border border-navy-600 px-3.5 py-2.5 text-sm font-bold text-white" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">NIS Employer (%)</label>
+                <input type="number" step="0.01" min="0" max="50" id="setting-nis-empr" required
+                  class="w-full rounded-xl bg-navy-950 border border-navy-600 px-3.5 py-2.5 text-sm font-bold text-white" />
+              </div>
+            </div>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-seacat-yellow hover:bg-yellow-300 text-navy-950 font-black text-sm">Save NIS Rates</button>
+          </form>
+        </div>
+
         <div class="md:col-span-2 rounded-2xl bg-navy-900 border border-navy-700 p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 class="text-lg font-black text-white">Full JSON Backup &amp; Restore</h3>
-            <p class="text-xs text-slate-300 mt-1">Exports &amp; imports employees, face photos, punch logs, Grenada holidays by year, admin PIN, and settings.</p>
+            <p class="text-xs text-slate-300 mt-1">Exports &amp; imports employees, NIS #, emails, face photos, punch logs, Grenada holidays, finalized payrolls, admin PIN, and NIS rates.</p>
           </div>
           <div class="flex flex-wrap gap-3">
             <button type="button" id="btn-export-json" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm">Export Backup (.json)</button>
@@ -559,7 +705,6 @@
 
       /* =====================================================================
        * 1. STORAGE LAYER: INDEXEDDB + AUTOMATIC LOCALSTORAGE/MEMORY FALLBACK
-       *    (Fixes iPad Coder / WKWebView file:// where IndexedDB is blocked)
        * ===================================================================== */
       const DB_NAME = 'SeacatTimeclockDB';
       const DB_VERSION = 1;
@@ -596,25 +741,14 @@
         memStore[storeName] = arr;
         try {
           localStorage.setItem(`seacat_${storeName}`, JSON.stringify(arr));
-        } catch (e) {
-          // Safe ignore if localStorage is also disabled
-        }
+        } catch (e) {}
       }
 
       function openDB() {
         return new Promise((resolve) => {
-          if (!window.indexedDB) {
-            useFallback = true;
-            return resolve(null);
-          }
+          if (!window.indexedDB) { useFallback = true; return resolve(null); }
           let settled = false;
-          const timer = setTimeout(() => {
-            if (!settled) {
-              settled = true;
-              useFallback = true;
-              resolve(null);
-            }
-          }, 1200);
+          const timer = setTimeout(() => { if (!settled) { settled = true; useFallback = true; resolve(null); } }, 1200);
           try {
             const req = indexedDB.open(DB_NAME, DB_VERSION);
             req.onupgradeneeded = (e) => {
@@ -624,29 +758,10 @@
               if (!database.objectStoreNames.contains('holidays')) database.createObjectStore('holidays', { keyPath: 'id' });
               if (!database.objectStoreNames.contains('settings')) database.createObjectStore('settings', { keyPath: 'key' });
             };
-            req.onsuccess = (e) => {
-              if (!settled) {
-                settled = true;
-                clearTimeout(timer);
-                db = e.target.result;
-                resolve(db);
-              }
-            };
-            req.onerror = () => {
-              if (!settled) {
-                settled = true;
-                clearTimeout(timer);
-                useFallback = true;
-                resolve(null);
-              }
-            };
+            req.onsuccess = (e) => { if (!settled) { settled = true; clearTimeout(timer); db = e.target.result; resolve(db); } };
+            req.onerror = () => { if (!settled) { settled = true; clearTimeout(timer); useFallback = true; resolve(null); } };
           } catch (e) {
-            if (!settled) {
-              settled = true;
-              clearTimeout(timer);
-              useFallback = true;
-              resolve(null);
-            }
+            if (!settled) { settled = true; clearTimeout(timer); useFallback = true; resolve(null); }
           }
         });
       }
@@ -659,9 +774,7 @@
             const req = tx.objectStore(storeName).getAll();
             req.onsuccess = () => resolve(req.result || []);
             req.onerror = () => resolve(lsLoad(storeName));
-          } catch (e) {
-            resolve(lsLoad(storeName));
-          }
+          } catch (e) { resolve(lsLoad(storeName)); }
         });
       }
 
@@ -679,9 +792,7 @@
             const req = tx.objectStore(storeName).put(value);
             req.onsuccess = () => resolve(req.result);
             req.onerror = () => resolve();
-          } catch (e) {
-            resolve();
-          }
+          } catch (e) { resolve(); }
         });
       }
 
@@ -698,26 +809,19 @@
             const req = tx.objectStore(storeName).delete(key);
             req.onsuccess = () => resolve();
             req.onerror = () => resolve();
-          } catch (e) {
-            resolve();
-          }
+          } catch (e) { resolve(); }
         });
       }
 
       function dbClear(storeName) {
-        if (useFallback || !db) {
-          lsSave(storeName, []);
-          return Promise.resolve();
-        }
+        if (useFallback || !db) { lsSave(storeName, []); return Promise.resolve(); }
         return new Promise((resolve) => {
           try {
             const tx = db.transaction(storeName, 'readwrite');
             const req = tx.objectStore(storeName).clear();
             req.onsuccess = () => resolve();
             req.onerror = () => resolve();
-          } catch (e) {
-            resolve();
-          }
+          } catch (e) { resolve(); }
         });
       }
 
@@ -734,8 +838,11 @@
         employees: [],
         punches: [],
         holidays: [],
+        finalizedPayrolls: [],
         adminPin: '1234',
         reportEmail: '',
+        nisEmployeePct: 6.25,
+        nisEmployerPct: 7.25,
         kioskPin: '',
         adminPinInput: '',
         matchedEmployee: null,
@@ -797,7 +904,6 @@
         document.getElementById('live-date').textContent = now.toLocaleDateString('en-US', {
           weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
         });
-
         const todayHoliday = findHolidayForDate(toLocalDateStr(now));
         const banner = document.getElementById('today-holiday-banner');
         const pill = document.getElementById('header-holiday-pill');
@@ -886,18 +992,11 @@
 
       async function runFaceMatch(manual = false) {
         const video = document.getElementById('kiosk-video');
-        if (!video || !video.videoWidth) {
-          if (manual) showToast('Camera is not active yet.', 'warning');
-          return;
-        }
+        if (!video || !video.videoWidth) { if (manual) showToast('Camera is not active yet.', 'warning'); return; }
         const enrolled = state.employees.filter((e) => e.faceSig && e.faceSig.length > 0);
-        if (enrolled.length === 0) {
-          if (manual) showToast('No employee face references enrolled yet.', 'info');
-          return;
-        }
+        if (enrolled.length === 0) { if (manual) showToast('No employee face references enrolled yet.', 'info'); return; }
         const liveSig = await computeImageSignature(video);
-        let bestEmp = null;
-        let bestScore = 0;
+        let bestEmp = null, bestScore = 0;
         for (const emp of enrolled) {
           const score = compareSignatures(liveSig, emp.faceSig);
           if (score > bestScore) { bestScore = score; bestEmp = emp; }
@@ -909,11 +1008,7 @@
           document.getElementById('face-match-thumb').src = bestEmp.photo || 'https://placehold.co/64x64/0B192C/FACC15?text=SC';
           document.getElementById('face-match-name').textContent = bestEmp.name;
           document.getElementById('face-match-meta').textContent = `ID ${bestEmp.pin} • Confidence ${bestScore}%`;
-          if (manual) {
-            state.kioskPin = bestEmp.pin;
-            renderKioskPin();
-            showToast(`Matched ${bestEmp.name} (${bestScore}%)`, 'success');
-          }
+          if (manual) { state.kioskPin = bestEmp.pin; renderKioskPin(); showToast(`Matched ${bestEmp.name} (${bestScore}%)`, 'success'); }
         } else {
           badge.classList.add('hidden');
           if (manual) showToast('No strong face match found. Please enter your 4-digit PIN.', 'warning');
@@ -930,7 +1025,7 @@
       }
 
       /* =====================================================================
-       * 5. KIOSK PIN KEYPAD & CLOCK IN / CLOCK OUT LOGIC
+       * 5. KIOSK PIN KEYPAD, BREAKS, LIVE ROSTER & MISSED PUNCH LOGIC
        * ===================================================================== */
       function renderKioskPin() {
         for (let i = 0; i < 4; i++) {
@@ -972,8 +1067,21 @@
         return list[0] || null;
       }
 
-      async function recordPunch(employee, type, method) {
-        const now = new Date();
+      function updateLiveRosterCounts() {
+        let onShift = 0, onBreak = 0, out = 0;
+        state.employees.forEach((emp) => {
+          const last = getLastPunchForEmployee(emp.id);
+          if (!last || last.type === 'OUT') out++;
+          else if (last.type === 'BREAK_START') onBreak++;
+          else onShift++;
+        });
+        document.getElementById('live-on-shift').textContent = onShift;
+        document.getElementById('live-on-break').textContent = onBreak;
+        document.getElementById('live-clocked-out').textContent = out;
+      }
+
+      async function recordPunch(employee, type, method, extra = {}) {
+        const now = extra.timestamp ? new Date(extra.timestamp) : new Date();
         const dateStr = toLocalDateStr(now);
         const holiday = findHolidayForDate(dateStr);
         const punch = {
@@ -986,22 +1094,25 @@
           date: dateStr,
           method,
           isHoliday: Boolean(holiday),
-          holidayName: holiday ? holiday.name : ''
+          holidayName: holiday ? holiday.name : '',
+          status: extra.status || 'Approved',
+          note: extra.note || ''
         };
         await dbPut('punches', punch);
         state.punches.push(punch);
         state.kioskPin = '';
         renderKioskPin();
         renderRecentPunches();
-        const label = type === 'IN' ? 'CLOCKED IN' : 'CLOCKED OUT';
+        updateLiveRosterCounts();
+        const labels = { IN: 'CLOCKED IN', OUT: 'CLOCKED OUT', BREAK_START: 'MEAL BREAK STARTED', BREAK_END: 'SHIFT RESUMED' };
+        const label = labels[type] || type;
         const holText = holiday ? ` • ${holiday.name} (2×)` : '';
         setKioskFeedback(`✓ ${employee.name} ${label} at ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}${holText}`, 'success');
         showToast(`${employee.name} ${label}`, 'success');
       }
 
       function handlePunchAttempt(type) {
-        let emp = null;
-        let method = 'PIN';
+        let emp = null, method = 'PIN';
         if (state.kioskPin.length === 4) {
           emp = state.employees.find((e) => e.pin === state.kioskPin);
         } else if (state.matchedEmployee) {
@@ -1014,12 +1125,22 @@
           return;
         }
         const lastPunch = getLastPunchForEmployee(emp.id);
-        if (type === 'IN' && lastPunch && lastPunch.type === 'IN') {
+        if (type === 'IN' && lastPunch && (lastPunch.type === 'IN' || lastPunch.type === 'BREAK_END')) {
           showConfirmModal('Duplicate Clock In Warning', `${emp.name} is already CLOCKED IN (since ${new Date(lastPunch.timestamp).toLocaleString()}).\n\nDo you still want to record another Clock In?`, () => recordPunch(emp, 'IN', method), 'Confirm Clock In');
           return;
         }
         if (type === 'OUT' && (!lastPunch || lastPunch.type === 'OUT')) {
-          showConfirmModal('Missing Clock In Warning', `${emp.name} does not have an open Clock In shift.\n\nDo you still want to record this Clock Out?`, () => recordPunch(emp, 'OUT', method), 'Confirm Clock Out');
+          document.getElementById('missed-punch-emp-id').value = emp.id;
+          document.getElementById('missed-punch-msg').textContent = `${emp.name} does not have a Clock In recorded today. Enter your start time so Manager Admin can approve this shift:`;
+          document.getElementById('modal-missed-punch').classList.remove('hidden');
+          return;
+        }
+        if (type === 'BREAK_START' && (!lastPunch || lastPunch.type === 'OUT' || lastPunch.type === 'BREAK_START')) {
+          setKioskFeedback('You must be actively clocked in to start a meal break.', 'warning');
+          return;
+        }
+        if (type === 'BREAK_END' && (!lastPunch || lastPunch.type !== 'BREAK_START')) {
+          setKioskFeedback('No active meal break found to resume.', 'warning');
           return;
         }
         recordPunch(emp, type, method);
@@ -1038,8 +1159,9 @@
         }
         container.innerHTML = todayPunches.slice(0, 12).map((p) => {
           const isIn = p.type === 'IN';
+          const isBreak = p.type.startsWith('BREAK');
           const time = new Date(p.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-          const badge = isIn ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' : 'bg-seacat-red/25 text-red-200 border-red-400/40';
+          const badge = isIn ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' : isBreak ? 'bg-amber-500/20 text-amber-200 border-amber-400/40' : 'bg-seacat-red/25 text-red-200 border-red-400/40';
           const holBadge = p.isHoliday ? `<span class="px-1.5 py-0.5 rounded bg-seacat-yellow text-navy-950 text-[10px] font-black ml-1.5">2× ${p.holidayName}</span>` : '';
           return `
             <div class="rounded-xl bg-navy-950/80 border border-navy-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -1047,20 +1169,30 @@
                 <p class="text-sm font-extrabold text-white truncate">${p.employeeName}${holBadge}</p>
                 <p class="text-[11px] font-medium text-slate-400">${time} • ${p.method}</p>
               </div>
-              <span class="px-2.5 py-1 rounded-lg border text-[11px] font-black uppercase ${badge}">${isIn ? 'IN' : 'OUT'}</span>
+              <span class="px-2.5 py-1 rounded-lg border text-[11px] font-black uppercase ${badge}">${p.type}</span>
             </div>
           `;
         }).join('');
       }
 
       /* =====================================================================
-       * 6. PAYROLL, CSV, EMAIL, EMPLOYEES, HOLIDAYS, BACKUP
+       * 6. PAYROLL, APPROVAL GATE, CSV, EMAIL, PAYSLIPS, EMPLOYEES, HOLIDAYS
        * ===================================================================== */
+      function getCurrentPeriodKey() {
+        const from = document.getElementById('payroll-from').value || 'ALL';
+        const to = document.getElementById('payroll-to').value || 'ALL';
+        return `${from}__${to}`;
+      }
+
+      function isCurrentPeriodFinalized() {
+        return state.finalizedPayrolls.includes(getCurrentPeriodKey());
+      }
+
       function computeDailyShiftsAndPayroll(fromDate, toDate) {
         const dailyRows = [];
         const empSummaries = new Map();
         state.employees.forEach((emp) => {
-          empSummaries.set(emp.id, { employee: emp, regularHours: 0, otHours: 0, holidayHours: 0, grossPay: 0, nis: 0, netPay: 0 });
+          empSummaries.set(emp.id, { employee: emp, regularHours: 0, otHours: 0, holidayHours: 0, grossPay: 0, nis: 0, nisEmpr: 0, netPay: 0 });
         });
         const sortedPunches = [...state.punches]
           .filter((p) => (!fromDate || p.date >= fromDate) && (!toDate || p.date <= toDate))
@@ -1075,15 +1207,19 @@
           const list = byEmpDate[key];
           const empId = list[0].employeeId;
           const dateStr = list[0].date;
-          const emp = state.employees.find((e) => e.id === empId) || { id: empId, name: list[0].employeeName, pin: list[0].employeePin, rate: 0 };
+          const emp = state.employees.find((e) => e.id === empId) || { id: empId, name: list[0].employeeName, pin: list[0].employeePin, rate: 0, nisNumber: '' };
           const holiday = findHolidayForDate(dateStr);
-          let totalMs = 0, openIn = null;
+          let totalMs = 0, openIn = null, breakStart = null, breakMs = 0;
           for (const p of list) {
-            if (p.type === 'IN') openIn = new Date(p.timestamp);
+            const ts = new Date(p.timestamp);
+            if (p.type === 'IN') { openIn = ts; breakStart = null; }
+            else if (p.type === 'BREAK_START' && openIn && !breakStart) { breakStart = ts; }
+            else if (p.type === 'BREAK_END' && breakStart) { breakMs += Math.max(0, ts - breakStart); breakStart = null; }
             else if (p.type === 'OUT' && openIn) {
-              const diff = new Date(p.timestamp) - openIn;
+              if (breakStart) { breakMs += Math.max(0, ts - breakStart); breakStart = null; }
+              const diff = (ts - openIn) - breakMs;
               if (diff > 0) totalMs += diff;
-              openIn = null;
+              openIn = null; breakMs = 0;
             }
           }
           const totalHrs = +(totalMs / 3600000).toFixed(2);
@@ -1093,43 +1229,112 @@
           const holHrs = holiday ? totalHrs : 0;
           const rate = Number(emp.rate || 0);
           const gross = +(regHrs * rate + otHrs * rate * 1.5 + holHrs * rate * 2).toFixed(2);
-          const nis = +(gross * 0.06).toFixed(2);
+          const nis = +(gross * ((Number(state.nisEmployeePct) || 0) / 100)).toFixed(2);
+          const nisEmpr = +(gross * ((Number(state.nisEmployerPct) || 0) / 100)).toFixed(2);
           const net = +(gross - nis).toFixed(2);
-          dailyRows.push({ employeeName: emp.name, pin: emp.pin, date: dateStr, isHoliday: Boolean(holiday), holidayName: holiday ? holiday.name : '', rate, totalHrs, regHrs, otHrs, holHrs, gross, nis, net });
-          if (!empSummaries.has(emp.id)) empSummaries.set(emp.id, { employee: emp, regularHours: 0, otHours: 0, holidayHours: 0, grossPay: 0, nis: 0, netPay: 0 });
+          dailyRows.push({ employeeName: emp.name, nisNumber: emp.nisNumber || '', pin: emp.pin, date: dateStr, isHoliday: Boolean(holiday), holidayName: holiday ? holiday.name : '', rate, totalHrs, regHrs, otHrs, holHrs, gross, nis, nisEmpr, net });
+          if (!empSummaries.has(emp.id)) empSummaries.set(emp.id, { employee: emp, regularHours: 0, otHours: 0, holidayHours: 0, grossPay: 0, nis: 0, nisEmpr: 0, netPay: 0 });
           const s = empSummaries.get(emp.id);
-          s.regularHours += regHrs; s.otHours += otHrs; s.holidayHours += holHrs; s.grossPay += gross; s.nis += nis; s.netPay += net;
+          s.regularHours += regHrs; s.otHours += otHrs; s.holidayHours += holHrs; s.grossPay += gross; s.nis += nis; s.nisEmpr += nisEmpr; s.netPay += net;
         });
         return { dailyRows, summaries: Array.from(empSummaries.values()) };
       }
 
+      function renderPayrollStatusBanner() {
+        const finalized = isCurrentPeriodFinalized();
+        const banner = document.getElementById('payroll-status-banner');
+        const badge = document.getElementById('payroll-status-badge');
+        const title = document.getElementById('payroll-status-title');
+        const desc = document.getElementById('payroll-status-desc');
+        const btnFinalize = document.getElementById('btn-finalize-payroll');
+        const btnUnlock = document.getElementById('btn-unlock-payroll');
+
+        if (finalized) {
+          banner.className = 'rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 bg-emerald-950/50 border-emerald-500/70';
+          badge.className = 'px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500 text-navy-950';
+          badge.textContent = 'APPROVED / FINALIZED';
+          title.textContent = 'Payroll Authorized — Payslips Unlocked';
+          desc.textContent = 'This period is finalized. You can now send individual Payslips to each employee.';
+          btnFinalize.classList.add('hidden');
+          btnUnlock.classList.remove('hidden');
+        } else {
+          banner.className = 'rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 bg-amber-950/40 border-amber-500/60';
+          badge.className = 'px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-500 text-navy-950';
+          badge.textContent = 'DRAFT';
+          title.textContent = 'Payroll Period Not Authorized Yet';
+          desc.textContent = 'Individual Payslip email buttons are locked until you authorize and finalize this payroll period.';
+          btnFinalize.classList.remove('hidden');
+          btnUnlock.classList.add('hidden');
+        }
+      }
+
       function renderPayroll() {
+        renderPayrollStatusBanner();
+        const finalized = isCurrentPeriodFinalized();
+        document.getElementById('th-nis-emp').textContent = `NIS Emp (${state.nisEmployeePct}%)`;
+        document.getElementById('th-nis-empr').textContent = `NIS Empr (${state.nisEmployerPct}%)`;
         const { summaries } = computeDailyShiftsAndPayroll(document.getElementById('payroll-from').value, document.getElementById('payroll-to').value);
         let totGross = 0, totNis = 0, totNet = 0, totHrs = 0;
         summaries.forEach((s) => { totGross += s.grossPay; totNis += s.nis; totNet += s.netPay; totHrs += s.regularHours + s.otHours + s.holidayHours; });
         document.getElementById('payroll-summary-cards').innerHTML = `
           <div class="rounded-2xl bg-navy-900 border border-navy-700 p-4"><p class="text-[11px] font-bold uppercase text-slate-400">Total Hours</p><p class="text-xl sm:text-2xl font-black text-white mt-1">${totHrs.toFixed(2)}h</p></div>
           <div class="rounded-2xl bg-navy-900 border border-navy-700 p-4"><p class="text-[11px] font-bold uppercase text-slate-400">Gross Pay (XCD)</p><p class="text-xl sm:text-2xl font-black text-seacat-yellow mt-1">${formatCurrency(totGross)}</p></div>
-          <div class="rounded-2xl bg-navy-900 border border-navy-700 p-4"><p class="text-[11px] font-bold uppercase text-slate-400">Total NIS (6%)</p><p class="text-xl sm:text-2xl font-black text-red-400 mt-1">${formatCurrency(totNis)}</p></div>
+          <div class="rounded-2xl bg-navy-900 border border-navy-700 p-4"><p class="text-[11px] font-bold uppercase text-slate-400">Total NIS Emp (${state.nisEmployeePct}%)</p><p class="text-xl sm:text-2xl font-black text-red-400 mt-1">${formatCurrency(totNis)}</p></div>
           <div class="rounded-2xl bg-navy-900 border border-emerald-500/50 p-4"><p class="text-[11px] font-bold uppercase text-emerald-300">Net Pay (XCD)</p><p class="text-xl sm:text-2xl font-black text-emerald-400 mt-1">${formatCurrency(totNet)}</p></div>
         `;
         const tbody = document.getElementById('payroll-tbody');
         if (summaries.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No employees found.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400">No employees found.</td></tr>';
           return;
         }
         tbody.innerHTML = summaries.map((s) => `
           <tr class="hover:bg-navy-800/60">
-            <td class="px-4 py-3 font-bold text-white">${s.employee.name} <span class="text-xs text-slate-400">(${s.employee.pin})</span></td>
+            <td class="px-4 py-3 font-bold text-white">${s.employee.name} <span class="text-xs text-slate-400">(${s.employee.pin})</span><div class="text-[10px] text-seacat-yellow font-semibold">NIS: ${s.employee.nisNumber || 'N/A'}</div></td>
             <td class="px-4 py-3 text-right tabular-nums">${formatCurrency(s.employee.rate)}</td>
             <td class="px-4 py-3 text-right tabular-nums">${s.regularHours.toFixed(2)}</td>
-            <td class="px-4 py-3 text-right tabular-nums text-amber-300 font-bold">${s.otHours.toFixed(2)}</td>
+            <td class="px-4 py-3 text-right tabular-nums text-amber-300 font-bold">${s.otHours.toFixed(2)}${s.otHours > 0 ? ' <span class="text-[10px]">(1.5×)</span>' : ''}</td>
             <td class="px-4 py-3 text-right tabular-nums text-seacat-yellow font-bold">${s.holidayHours.toFixed(2)}</td>
             <td class="px-4 py-3 text-right tabular-nums font-bold">${formatCurrency(s.grossPay)}</td>
             <td class="px-4 py-3 text-right tabular-nums text-red-300">${formatCurrency(s.nis)}</td>
+            <td class="px-4 py-3 text-right tabular-nums text-slate-400">${formatCurrency(s.nisEmpr || 0)}</td>
             <td class="px-4 py-3 text-right tabular-nums font-black text-emerald-400">${formatCurrency(s.netPay)}</td>
+            <td class="px-4 py-3 text-right">
+              ${finalized
+                ? `<button type="button" data-payslip-emp="${s.employee.id}" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold whitespace-nowrap">✉ Payslip</button>`
+                : `<span class="px-2.5 py-1 rounded-lg bg-navy-950 border border-navy-700 text-slate-500 text-[10px] font-bold uppercase whitespace-nowrap">🔒 Draft</span>`
+              }
+            </td>
           </tr>
         `).join('');
+        tbody.querySelectorAll('[data-payslip-emp]').forEach((btn) => {
+          btn.onclick = () => sendIndividualPayslip(btn.dataset.payslipEmp);
+        });
+      }
+
+      function sendIndividualPayslip(empId) {
+        const fromDate = document.getElementById('payroll-from').value || 'Start';
+        const toDate = document.getElementById('payroll-to').value || 'Today';
+        const { summaries } = computeDailyShiftsAndPayroll(document.getElementById('payroll-from').value, document.getElementById('payroll-to').value);
+        const s = summaries.find((x) => x.employee.id === empId);
+        if (!s) return;
+        if (!s.employee.email) { showToast(`No email saved for ${s.employee.name}. Edit employee to add one.`, 'warning'); return; }
+        const body = [
+          `SEACAT SUSHI BAR — GRENADA (XCD)`,
+          `INDIVIDUAL PAYSLIP (${fromDate} to ${toDate})`,
+          `----------------------------------------`,
+          `Employee: ${s.employee.name} (PIN ${s.employee.pin})`,
+          `NIS Number: ${s.employee.nisNumber || 'N/A'}`,
+          `Hourly Rate: ${formatCurrency(s.employee.rate)}`,
+          `----------------------------------------`,
+          `Regular Hours (1x): ${s.regularHours.toFixed(2)}h`,
+          `Overtime Hours (1.5x): ${s.otHours.toFixed(2)}h`,
+          `Holiday Hours (2x): ${s.holidayHours.toFixed(2)}h`,
+          `----------------------------------------`,
+          `Gross Pay: ${formatCurrency(s.grossPay)}`,
+          `NIS Employee (${state.nisEmployeePct}%): -${formatCurrency(s.nis)}`,
+          `NET PAY: ${formatCurrency(s.netPay)}`
+        ].join('\n');
+        window.location.href = `mailto:${encodeURIComponent(s.employee.email)}?subject=${encodeURIComponent(`Seacat Sushi Bar Payslip (${fromDate} to ${toDate})`)}&body=${encodeURIComponent(body)}`;
       }
 
       function exportPayrollCSV() {
@@ -1137,24 +1342,20 @@
         const toDate = document.getElementById('payroll-to').value;
         const { dailyRows } = computeDailyShiftsAndPayroll(fromDate, toDate);
         if (dailyRows.length === 0) { showToast('No shift data in the selected date range to export.', 'warning'); return; }
-        const header = ['Employee', 'PIN', 'Date', 'Holiday (YES/NO)', 'Holiday Name', 'Hourly Rate (XCD)', 'Total Hours', 'Regular Hrs (1x)', 'Overtime Hrs (1.5x)', 'Holiday Hrs (2x)', 'Gross Pay (XCD)', 'NIS (6%)', 'Net Pay (XCD)'];
+        const header = ['Employee', 'NIS Number', 'PIN', 'Date', 'Holiday (YES/NO)', 'Holiday Name', 'Hourly Rate (XCD)', 'Total Hours', 'Regular Hrs (1x)', 'Overtime Hrs (1.5x)', 'Overtime Note', 'Holiday Hrs (2x)', 'Gross Pay (XCD)', `NIS Emp (${state.nisEmployeePct}%)`, `NIS Empr (${state.nisEmployerPct}%)`, 'Net Pay (XCD)'];
         const lines = [header.join(',')];
-        dailyRows.forEach((r, idx) => {
-          const rowNum = idx + 2;
+        dailyRows.forEach((r) => {
           const safeName = `"${String(r.employeeName).replace(/"/g, '""')}"`;
           const safeHolName = `"${String(r.holidayName).replace(/"/g, '""')}"`;
-          lines.push([safeName, r.pin, r.date, r.isHoliday ? 'YES' : 'NO', safeHolName, r.rate.toFixed(2), r.totalHrs.toFixed(2),
-            `"=IF(D${rowNum}=""YES"",0,MIN(8,G${rowNum}))"`, `"=IF(D${rowNum}=""YES"",0,MAX(0,G${rowNum}-8))"`,
-            `"=IF(D${rowNum}=""YES"",G${rowNum},0)"`, `"=(H${rowNum}*F${rowNum})+(I${rowNum}*F${rowNum}*1.5)+(J${rowNum}*F${rowNum}*2)"`,
-            `"=ROUND(K${rowNum}*0.06,2)"`, `"=ROUND(K${rowNum}-L${rowNum},2)"`].join(','));
+          const otNote = r.otHrs > 0 ? '"Overtime paid at 1.5x"' : '""';
+          lines.push([safeName, `"${r.nisNumber || ''}"`, r.pin, r.date, r.isHoliday ? 'YES' : 'NO', safeHolName, r.rate.toFixed(2), r.totalHrs.toFixed(2),
+            r.regHrs.toFixed(2), r.otHrs.toFixed(2), otNote, r.holHrs.toFixed(2), r.gross.toFixed(2), r.nis.toFixed(2), (r.nisEmpr || 0).toFixed(2), r.net.toFixed(2)].join(','));
         });
-        const lastRow = dailyRows.length + 1;
-        lines.push(['"TOTALS"', '""', '""', '""', '""', '""', `"=SUM(G2:G${lastRow})"`, `"=SUM(H2:H${lastRow})"`, `"=SUM(I2:I${lastRow})"`, `"=SUM(J2:J${lastRow})"`, `"=SUM(K2:K${lastRow})"`, `"=SUM(L2:L${lastRow})"`, `"=SUM(M2:M${lastRow})"`].join(','));
         const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url; a.download = `seacat-payroll-${fromDate || 'all'}-to-${toDate || 'all'}.csv`;
         document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-        showToast('CSV with Excel formulas exported!', 'success');
+        showToast('CSV exported with NIS #, Employer NIS & Overtime 1.5× notes!', 'success');
       }
 
       function openEmailReportModal() {
@@ -1165,13 +1366,20 @@
         let totGross = 0, totNis = 0, totNet = 0;
         summaries.forEach((s) => {
           totGross += s.grossPay; totNis += s.nis; totNet += s.netPay;
-          lines.push(`${s.employee.name} (ID ${s.employee.pin}): Reg ${s.regularHours.toFixed(2)}h | OT ${s.otHours.toFixed(2)}h (1.5x) | Hol ${s.holidayHours.toFixed(2)}h (2x) | Gross ${formatCurrency(s.grossPay)} | NIS ${formatCurrency(s.nis)} | Net ${formatCurrency(s.netPay)}`);
+          lines.push(`${s.employee.name} (NIS ${s.employee.nisNumber || 'N/A'} | ID ${s.employee.pin}): Reg ${s.regularHours.toFixed(2)}h | OT ${s.otHours.toFixed(2)}h (1.5x) | Hol ${s.holidayHours.toFixed(2)}h (2x) | Gross ${formatCurrency(s.grossPay)} | NIS ${formatCurrency(s.nis)} | Net ${formatCurrency(s.netPay)}`);
         });
-        lines.push('--------------------------------------------------', `TOTAL GROSS: ${formatCurrency(totGross)}`, `TOTAL NIS (6%): ${formatCurrency(totNis)}`, `TOTAL NET PAY: ${formatCurrency(totNet)}`);
+        lines.push('--------------------------------------------------', `TOTAL GROSS: ${formatCurrency(totGross)}`, `TOTAL NIS EMP (${state.nisEmployeePct}%): ${formatCurrency(totNis)}`, `TOTAL NET PAY: ${formatCurrency(totNet)}`);
         const body = lines.join('\n');
         document.getElementById('email-report-body').value = body;
         document.getElementById('btn-open-mailto').href = `mailto:${encodeURIComponent(state.reportEmail || '')}?subject=${encodeURIComponent(`Seacat Sushi Bar Payroll Report (${fromDate} to ${toDate})`)}&body=${encodeURIComponent(body)}`;
         document.getElementById('modal-email-preview').classList.remove('hidden');
+      }
+
+      function generateUniqueEmpPin() {
+        const used = new Set(state.employees.map((e) => e.pin));
+        let pin;
+        do { pin = String(Math.floor(1000 + Math.random() * 9000)); } while (used.has(pin) && used.size < 9000);
+        return pin;
       }
 
       function renderEmployeesList() {
@@ -1188,7 +1396,7 @@
               <div class="min-w-0">
                 <p class="text-sm font-black text-white truncate">${e.name}</p>
                 <p class="text-xs font-semibold text-seacat-yellow">ID/PIN: ${e.pin} • ${formatCurrency(e.rate)}/hr</p>
-                <p class="text-[10px] font-semibold text-slate-400">${e.faceSig ? '✓ Face reference saved' : 'No face reference'}</p>
+                <p class="text-[10px] font-semibold text-slate-400">NIS: ${e.nisNumber || '—'} • ${e.email || 'No email'}</p>
               </div>
             </div>
             <div class="flex gap-1.5 shrink-0">
@@ -1206,6 +1414,8 @@
             document.getElementById('emp-pin').value = emp.pin;
             document.getElementById('emp-name').value = emp.name;
             document.getElementById('emp-rate').value = emp.rate;
+            document.getElementById('emp-nis').value = emp.nisNumber || '';
+            document.getElementById('emp-email').value = emp.email || '';
             document.getElementById('emp-photo-data').value = emp.photo || '';
             document.getElementById('emp-photo-preview').src = emp.photo || 'https://placehold.co/96x96/0B192C/FACC15?text=FACE';
           };
@@ -1217,7 +1427,7 @@
             showConfirmModal('Delete Employee', `Remove ${emp.name} (ID ${emp.pin})?`, async () => {
               await dbDelete('employees', emp.id);
               state.employees = state.employees.filter((x) => x.id !== emp.id);
-              renderEmployeesList(); renderPayroll(); showToast(`Deleted ${emp.name}`, 'info');
+              renderEmployeesList(); renderPayroll(); updateLiveRosterCounts(); showToast(`Deleted ${emp.name}`, 'info');
             }, 'Delete');
           };
         });
@@ -1275,6 +1485,31 @@
       }
 
       function renderPunchesTable() {
+        const alerts = [];
+        state.employees.forEach((emp) => {
+          const last = getLastPunchForEmployee(emp.id);
+          if (last && (last.type === 'IN' || last.type === 'BREAK_START' || last.type === 'BREAK_END')) {
+            const hrsOpen = (Date.now() - new Date(last.timestamp).getTime()) / 3600000;
+            if (hrsOpen >= 12) alerts.push(`<div class="text-xs text-white flex justify-between items-center"><span>🚨 <b>Missing Clock-Out:</b> ${emp.name} (open since ${new Date(last.timestamp).toLocaleString()})</span></div>`);
+          }
+        });
+        state.punches.filter((p) => p.status === 'Pending Approval').forEach((p) => {
+          alerts.push(`<div class="text-xs text-white flex justify-between items-center gap-2"><span>⚠️ <b>Pending Approval:</b> ${p.employeeName} — ${p.type} at ${new Date(p.timestamp).toLocaleString()}</span><button type="button" data-approve-punch="${p.id}" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">Approve</button></div>`);
+        });
+        const alertBox = document.getElementById('punch-alerts-box');
+        if (alerts.length > 0) {
+          alertBox.classList.remove('hidden');
+          document.getElementById('punch-alerts-list').innerHTML = alerts.join('');
+          alertBox.querySelectorAll('[data-approve-punch]').forEach((btn) => {
+            btn.onclick = async () => {
+              const p = state.punches.find((x) => x.id === btn.dataset.approvePunch);
+              if (p) { p.status = 'Approved'; await dbPut('punches', p); renderPunchesTable(); showToast('Punch approved!', 'success'); }
+            };
+          });
+        } else {
+          alertBox.classList.add('hidden');
+        }
+
         const tbody = document.getElementById('punches-tbody');
         const sorted = [...state.punches].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
         if (sorted.length === 0) {
@@ -1283,25 +1518,52 @@
         }
         tbody.innerHTML = sorted.map((p) => `
           <tr class="hover:bg-navy-800/60">
-            <td class="px-4 py-2.5 text-xs font-medium text-slate-200 whitespace-nowrap">${new Date(p.timestamp).toLocaleString()}</td>
+            <td class="px-4 py-2.5 text-xs font-medium text-slate-200 whitespace-nowrap">${new Date(p.timestamp).toLocaleString()}${p.note ? `<div class="text-[10px] text-amber-300">${p.note}</div>` : ''}</td>
             <td class="px-4 py-2.5 font-bold text-white">${p.employeeName} <span class="text-xs text-slate-400">(${p.employeePin})</span></td>
-            <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded text-xs font-black ${p.type === 'IN' ? 'bg-emerald-600/30 text-emerald-300' : 'bg-seacat-red/30 text-red-200'}">${p.type}</span></td>
+            <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded text-xs font-black ${p.type === 'IN' ? 'bg-emerald-600/30 text-emerald-300' : p.type.startsWith('BREAK') ? 'bg-amber-500/30 text-amber-200' : 'bg-seacat-red/30 text-red-200'}">${p.type}</span>${p.status === 'Pending Approval' ? ' <span class="text-[10px] text-seacat-yellow font-bold">PENDING</span>' : ''}</td>
             <td class="px-4 py-2.5 text-xs text-slate-300">${p.method}</td>
             <td class="px-4 py-2.5 text-xs text-seacat-yellow font-bold">${p.isHoliday ? `2× ${p.holidayName}` : '—'}</td>
-            <td class="px-4 py-2.5 text-right"><button type="button" data-del-punch="${p.id}" class="text-xs font-bold text-red-400 hover:text-red-300">Delete</button></td>
+            <td class="px-4 py-2.5 text-right space-x-2">
+              <button type="button" data-edit-punch="${p.id}" class="text-xs font-bold text-seacat-yellow hover:underline">Edit</button>
+              <button type="button" data-del-punch="${p.id}" class="text-xs font-bold text-red-400 hover:text-red-300">Delete</button>
+            </td>
           </tr>
         `).join('');
+        tbody.querySelectorAll('[data-edit-punch]').forEach((btn) => { btn.onclick = () => openEditPunchModal(btn.dataset.editPunch); });
         tbody.querySelectorAll('[data-del-punch]').forEach((btn) => {
           btn.onclick = async () => {
             await dbDelete('punches', btn.dataset.delPunch);
             state.punches = state.punches.filter((x) => x.id !== btn.dataset.delPunch);
-            renderPunchesTable(); renderRecentPunches(); renderPayroll();
+            renderPunchesTable(); renderRecentPunches(); renderPayroll(); updateLiveRosterCounts();
           };
         });
       }
 
+      function openEditPunchModal(punchId = '') {
+        const sel = document.getElementById('edit-punch-emp');
+        sel.innerHTML = state.employees.map((e) => `<option value="${e.id}">${e.name} (${e.pin})</option>`).join('');
+        if (punchId) {
+          const p = state.punches.find((x) => x.id === punchId);
+          if (!p) return;
+          document.getElementById('edit-punch-title').textContent = 'Edit Punch';
+          document.getElementById('edit-punch-id').value = p.id;
+          sel.value = p.employeeId;
+          document.getElementById('edit-punch-type').value = p.type;
+          const d = new Date(p.timestamp); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+          document.getElementById('edit-punch-dt').value = d.toISOString().slice(0, 16);
+          document.getElementById('edit-punch-note').value = p.note || '';
+        } else {
+          document.getElementById('edit-punch-title').textContent = 'Add Manual Punch';
+          document.getElementById('edit-punch-id').value = '';
+          const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+          document.getElementById('edit-punch-dt').value = d.toISOString().slice(0, 16);
+          document.getElementById('edit-punch-note').value = 'Manual entry by manager';
+        }
+        document.getElementById('modal-edit-punch').classList.remove('hidden');
+      }
+
       function exportBackupJSON() {
-        const payload = { app: 'Seacat Sushi Bar Timeclock Kiosk', exportedAt: new Date().toISOString(), adminPin: state.adminPin, reportEmail: state.reportEmail, employees: state.employees, holidays: state.holidays, punches: state.punches };
+        const payload = { app: 'Seacat Sushi Bar Timeclock Kiosk', exportedAt: new Date().toISOString(), adminPin: state.adminPin, reportEmail: state.reportEmail, nisEmployeePct: state.nisEmployeePct, nisEmployerPct: state.nisEmployerPct, finalizedPayrolls: state.finalizedPayrolls, employees: state.employees, holidays: state.holidays, punches: state.punches };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url; a.download = `seacat-timeclock-backup-${toLocalDateStr(new Date())}.json`;
@@ -1314,14 +1576,15 @@
           const data = JSON.parse(await file.text());
           if (data.adminPin && /^\d{4}$/.test(String(data.adminPin))) { state.adminPin = String(data.adminPin); await dbPut('settings', { key: 'adminPin', value: state.adminPin }); }
           if (typeof data.reportEmail === 'string') { state.reportEmail = data.reportEmail; await dbPut('settings', { key: 'reportEmail', value: state.reportEmail }); document.getElementById('setting-report-email').value = state.reportEmail; }
+          if (data.nisEmployeePct !== undefined) { state.nisEmployeePct = Number(data.nisEmployeePct); await dbPut('settings', { key: 'nisEmployeePct', value: state.nisEmployeePct }); document.getElementById('setting-nis-emp').value = state.nisEmployeePct; }
+          if (data.nisEmployerPct !== undefined) { state.nisEmployerPct = Number(data.nisEmployerPct); await dbPut('settings', { key: 'nisEmployerPct', value: state.nisEmployerPct }); document.getElementById('setting-nis-empr').value = state.nisEmployerPct; }
+          if (Array.isArray(data.finalizedPayrolls)) { state.finalizedPayrolls = data.finalizedPayrolls; await dbPut('settings', { key: 'finalizedPayrolls', value: state.finalizedPayrolls }); }
           if (Array.isArray(data.employees)) { await dbClear('employees'); for (const e of data.employees) await dbPut('employees', e); state.employees = data.employees; }
           if (Array.isArray(data.holidays)) { await dbClear('holidays'); for (const h of data.holidays) await dbPut('holidays', h); state.holidays = data.holidays; }
           if (Array.isArray(data.punches)) { await dbClear('punches'); for (const p of data.punches) await dbPut('punches', p); state.punches = data.punches; }
-          renderEmployeesList(); renderHolidayYearFilter(); renderHolidaysList(); renderPunchesTable(); renderRecentPunches(); renderPayroll(); updateLiveClock();
+          renderEmployeesList(); renderHolidayYearFilter(); renderHolidaysList(); renderPunchesTable(); renderRecentPunches(); renderPayroll(); updateLiveClock(); updateLiveRosterCounts();
           showToast('Backup restored successfully!', 'success');
-        } catch (err) {
-          showToast('Invalid JSON backup file.', 'error');
-        }
+        } catch (err) { showToast('Invalid JSON backup file.', 'error'); }
       }
 
       function bindEvents() {
@@ -1332,8 +1595,23 @@
         document.getElementById('btn-key-back').addEventListener('click', () => { state.kioskPin = state.kioskPin.slice(0, -1); renderKioskPin(); });
         document.getElementById('btn-clock-in').addEventListener('click', () => handlePunchAttempt('IN'));
         document.getElementById('btn-clock-out').addEventListener('click', () => handlePunchAttempt('OUT'));
+        document.getElementById('btn-break-start').addEventListener('click', () => handlePunchAttempt('BREAK_START'));
+        document.getElementById('btn-break-end').addEventListener('click', () => handlePunchAttempt('BREAK_END'));
         document.getElementById('btn-retry-cam').addEventListener('click', startCamera);
         document.getElementById('btn-manual-scan').addEventListener('click', () => runFaceMatch(true));
+
+        document.getElementById('btn-missed-cancel').addEventListener('click', () => document.getElementById('modal-missed-punch').classList.add('hidden'));
+        document.getElementById('btn-missed-submit').addEventListener('click', async () => {
+          const empId = document.getElementById('missed-punch-emp-id').value;
+          const timeVal = document.getElementById('missed-punch-time').value;
+          const emp = state.employees.find((e) => e.id === empId);
+          if (!emp || !timeVal) return;
+          const [hh, mm] = timeVal.split(':').map(Number);
+          const start = new Date(); start.setHours(hh, mm, 0, 0);
+          await recordPunch(emp, 'IN', 'MISSED', { timestamp: start.toISOString(), status: 'Pending Approval', note: 'Missed Clock-In submitted by employee' });
+          await recordPunch(emp, 'OUT', 'PIN', { status: 'Pending Approval', note: 'Clock-Out after Missed Clock-In' });
+          document.getElementById('modal-missed-punch').classList.add('hidden');
+        });
 
         document.getElementById('btn-confirm-cancel').addEventListener('click', hideConfirmModal);
         document.getElementById('btn-confirm-ok').addEventListener('click', () => { const cb = state.confirmCallback; hideConfirmModal(); if (typeof cb === 'function') cb(); });
@@ -1377,11 +1655,44 @@
         });
 
         document.getElementById('btn-refresh-payroll').addEventListener('click', renderPayroll);
+        document.getElementById('payroll-from').addEventListener('change', renderPayroll);
+        document.getElementById('payroll-to').addEventListener('change', renderPayroll);
+        document.getElementById('btn-finalize-payroll').addEventListener('click', () => {
+          const fromDate = document.getElementById('payroll-from').value || 'Start';
+          const toDate = document.getElementById('payroll-to').value || 'Today';
+          const pendingCount = state.punches.filter((p) => p.status === 'Pending Approval').length;
+          const missingOutCount = state.employees.filter((emp) => {
+            const last = getLastPunchForEmployee(emp.id);
+            return last && (last.type === 'IN' || last.type.startsWith('BREAK')) && (Date.now() - new Date(last.timestamp).getTime()) / 3600000 >= 12;
+          }).length;
+          let warn = '';
+          if (pendingCount > 0 || missingOutCount > 0) {
+            warn = `\n\n⚠️ Note: There are ${pendingCount} pending missed punch(es) and ${missingOutCount} missing clock-out alert(s).`;
+          }
+          showConfirmModal('Authorize & Finalize Payroll', `Do you want to authorize and finalize payroll for ${fromDate} to ${toDate}?${warn}\n\nThis will unlock individual Payslip buttons.`, async () => {
+            const key = getCurrentPeriodKey();
+            if (!state.finalizedPayrolls.includes(key)) {
+              state.finalizedPayrolls.push(key);
+              await dbPut('settings', { key: 'finalizedPayrolls', value: state.finalizedPayrolls });
+            }
+            renderPayroll();
+            showToast('Payroll authorized! Payslips are now unlocked.', 'success');
+          }, 'Authorize & Finalize');
+        });
+        document.getElementById('btn-unlock-payroll').addEventListener('click', async () => {
+          const key = getCurrentPeriodKey();
+          state.finalizedPayrolls = state.finalizedPayrolls.filter((k) => k !== key);
+          await dbPut('settings', { key: 'finalizedPayrolls', value: state.finalizedPayrolls });
+          renderPayroll();
+          showToast('Payroll unlocked and returned to DRAFT.', 'info');
+        });
+
         document.getElementById('btn-export-csv').addEventListener('click', exportPayrollCSV);
         document.getElementById('btn-email-report').addEventListener('click', openEmailReportModal);
         document.getElementById('btn-close-email-modal').addEventListener('click', () => document.getElementById('modal-email-preview').classList.add('hidden'));
         document.getElementById('btn-copy-email-body').addEventListener('click', () => { document.getElementById('email-report-body').select(); document.execCommand('copy'); showToast('Payroll summary copied!', 'success'); });
 
+        document.getElementById('btn-gen-emp-pin').addEventListener('click', () => { document.getElementById('emp-pin').value = generateUniqueEmpPin(); });
         document.getElementById('btn-capture-emp-face').addEventListener('click', () => {
           const dataUrl = captureCurrentVideoDataURL();
           if (!dataUrl) { showToast('Start kiosk camera first to capture a face.', 'warning'); return; }
@@ -1401,6 +1712,7 @@
           document.getElementById('emp-editing-id').value = '';
           document.getElementById('emp-photo-data').value = '';
           document.getElementById('emp-photo-preview').src = 'https://placehold.co/96x96/0B192C/FACC15?text=FACE';
+          document.getElementById('emp-pin').value = generateUniqueEmpPin();
         });
         document.getElementById('employee-form').addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -1408,6 +1720,8 @@
           const pin = document.getElementById('emp-pin').value.trim();
           const name = document.getElementById('emp-name').value.trim();
           const rate = parseFloat(document.getElementById('emp-rate').value) || 0;
+          const nisNumber = document.getElementById('emp-nis').value.trim();
+          const email = document.getElementById('emp-email').value.trim();
           const photo = document.getElementById('emp-photo-data').value;
           if (!/^\d{4}$/.test(pin)) { showToast('ID / PIN must be exactly 4 digits.', 'error'); return; }
           const dup = state.employees.find((x) => x.pin === pin && x.id !== editingId);
@@ -1418,12 +1732,12 @@
             await new Promise((r) => { img.onload = r; img.onerror = r; });
             if (img.naturalWidth > 0) faceSig = await computeImageSignature(img);
           }
-          const emp = { id: editingId || `emp-${Date.now()}`, pin, name, rate, photo, faceSig };
+          const emp = { id: editingId || `emp-${Date.now()}`, pin, name, rate, nisNumber, email, photo, faceSig };
           await dbPut('employees', emp);
           if (editingId) state.employees = state.employees.map((x) => (x.id === editingId ? emp : x));
           else state.employees.push(emp);
           document.getElementById('btn-emp-reset').click();
-          renderEmployeesList(); renderPayroll(); showToast(`Saved ${name}!`, 'success');
+          renderEmployeesList(); renderPayroll(); updateLiveRosterCounts(); showToast(`Saved ${name}!`, 'success');
         });
 
         document.getElementById('holiday-year-filter').addEventListener('change', renderHolidaysList);
@@ -1445,9 +1759,34 @@
           renderHolidayYearFilter(); renderHolidaysList(); updateLiveClock(); renderPayroll(); showToast(`Holiday "${name}" saved.`, 'success');
         });
 
+        document.getElementById('btn-add-manual-punch').addEventListener('click', () => openEditPunchModal(''));
+        document.getElementById('btn-close-edit-punch').addEventListener('click', () => document.getElementById('modal-edit-punch').classList.add('hidden'));
+        document.getElementById('btn-cancel-edit-punch').addEventListener('click', () => document.getElementById('modal-edit-punch').classList.add('hidden'));
+        document.getElementById('form-edit-punch').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const id = document.getElementById('edit-punch-id').value || `p-${Date.now()}`;
+          const empId = document.getElementById('edit-punch-emp').value;
+          const emp = state.employees.find((x) => x.id === empId);
+          const dt = new Date(document.getElementById('edit-punch-dt').value);
+          const dateStr = toLocalDateStr(dt);
+          const hol = findHolidayForDate(dateStr);
+          const punch = {
+            id, employeeId: empId, employeeName: emp ? emp.name : 'Unknown', employeePin: emp ? emp.pin : '',
+            type: document.getElementById('edit-punch-type').value, timestamp: dt.toISOString(), date: dateStr,
+            method: 'MANUAL', isHoliday: Boolean(hol), holidayName: hol ? hol.name : '',
+            status: 'Approved', note: document.getElementById('edit-punch-note').value.trim()
+          };
+          await dbPut('punches', punch);
+          const idx = state.punches.findIndex((x) => x.id === id);
+          if (idx >= 0) state.punches[idx] = punch; else state.punches.push(punch);
+          document.getElementById('modal-edit-punch').classList.add('hidden');
+          renderPunchesTable(); renderRecentPunches(); renderPayroll(); updateLiveRosterCounts();
+          showToast('Punch saved!', 'success');
+        });
+
         document.getElementById('btn-clear-punches').addEventListener('click', () => {
           showConfirmModal('Clear All Punch History', 'This will permanently delete ALL recorded Clock In / Clock Out logs. Are you sure?', async () => {
-            await dbClear('punches'); state.punches = []; renderPunchesTable(); renderRecentPunches(); renderPayroll(); showToast('All punch history cleared.', 'info');
+            await dbClear('punches'); state.punches = []; renderPunchesTable(); renderRecentPunches(); renderPayroll(); updateLiveRosterCounts(); showToast('All punch history cleared.', 'info');
           }, 'Clear Everything');
         });
 
@@ -1468,6 +1807,17 @@
           showToast('Report email saved!', 'success');
         });
 
+        document.getElementById('form-nis-settings').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          state.nisEmployeePct = parseFloat(document.getElementById('setting-nis-emp').value) || 0;
+          state.nisEmployerPct = parseFloat(document.getElementById('setting-nis-empr').value) || 0;
+          await dbPut('settings', { key: 'nisEmployeePct', value: state.nisEmployeePct });
+          await dbPut('settings', { key: 'nisEmployerPct', value: state.nisEmployerPct });
+          document.getElementById('kiosk-rules-note').textContent = `Overtime Rules: Regular days 1× (first 8h) / 1.5× (after 8h) • Grenada Holidays 2× • NIS Deduction: ${state.nisEmployeePct}% of Gross Pay`;
+          renderPayroll();
+          showToast('NIS percentages saved!', 'success');
+        });
+
         document.getElementById('btn-export-json').addEventListener('click', exportBackupJSON);
         document.getElementById('input-import-json').addEventListener('change', (e) => {
           const file = e.target.files[0]; if (file) importBackupJSON(file); e.target.value = '';
@@ -1475,7 +1825,6 @@
       }
 
       async function init() {
-        // Start UI, live clock & buttons immediately so iPad never freezes
         bindEvents();
         updateLiveClock();
         setInterval(updateLiveClock, 1000);
@@ -1498,9 +1847,17 @@
         state.employees = await dbGetAll('employees');
         state.punches = await dbGetAll('punches');
         state.holidays = await dbGetAll('holidays');
+        state.finalizedPayrolls = await getSetting('finalizedPayrolls', []);
         state.adminPin = await getSetting('adminPin', '1234');
         state.reportEmail = await getSetting('reportEmail', '');
+        state.nisEmployeePct = Number(await getSetting('nisEmployeePct', 6.25));
+        state.nisEmployerPct = Number(await getSetting('nisEmployerPct', 7.25));
+
         document.getElementById('setting-report-email').value = state.reportEmail;
+        document.getElementById('setting-nis-emp').value = state.nisEmployeePct;
+        document.getElementById('setting-nis-empr').value = state.nisEmployerPct;
+        document.getElementById('kiosk-rules-note').textContent = `Overtime Rules: Regular days 1× (first 8h) / 1.5× (after 8h) • Grenada Holidays 2× • NIS Deduction: ${state.nisEmployeePct}% of Gross Pay`;
+        document.getElementById('emp-pin').value = generateUniqueEmpPin();
 
         if (state.holidays.length === 0) {
           for (const h of DEFAULT_GRENADA_HOLIDAYS) await dbPut('holidays', h);
@@ -1509,6 +1866,7 @@
 
         updateLiveClock();
         renderRecentPunches();
+        updateLiveRosterCounts();
         startCamera();
       }
 
