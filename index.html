@@ -521,18 +521,29 @@
                 class="w-full rounded-xl bg-navy-950 border border-navy-600 px-3.5 py-2.5 text-sm text-white" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-300 mb-1">Photo / Face Reference</label>
-              <div class="flex items-center gap-3">
-                <img id="emp-photo-preview" src="https://placehold.co/96x96/0B192C/FACC15?text=FACE" alt="Preview"
-                  class="w-16 h-16 rounded-2xl object-cover border-2 border-navy-600 bg-navy-950" />
-                <div class="flex flex-col gap-2 flex-1">
-                  <button type="button" id="btn-capture-emp-face" class="px-3 py-2 rounded-xl bg-navy-700 hover:bg-navy-600 text-white text-xs font-bold">Capture from Kiosk Camera</button>
-                  <label class="px-3 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-200 text-xs font-bold text-center cursor-pointer border border-navy-600">
-                    Upload Image File
-                    <input type="file" id="emp-photo-upload" accept="image/*" class="hidden" />
-                  </label>
+              <label class="block text-xs font-bold text-slate-300 mb-1">Photo / Face References (Up to 3 photos for better accuracy)</label>
+              <div class="grid grid-cols-3 gap-2 mb-2">
+                <div class="relative rounded-2xl border-2 border-navy-600 bg-navy-950 overflow-hidden aspect-square">
+                  <img id="emp-photo-preview-0" src="https://placehold.co/96x96/0B192C/FACC15?text=1" alt="Face 1" class="w-full h-full object-cover" />
+                  <button type="button" data-clear-photo="0" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-seacat-red/90 text-white text-[10px] font-black leading-none flex items-center justify-center hidden">×</button>
+                </div>
+                <div class="relative rounded-2xl border-2 border-navy-600 bg-navy-950 overflow-hidden aspect-square">
+                  <img id="emp-photo-preview-1" src="https://placehold.co/96x96/0B192C/FACC15?text=2" alt="Face 2" class="w-full h-full object-cover" />
+                  <button type="button" data-clear-photo="1" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-seacat-red/90 text-white text-[10px] font-black leading-none flex items-center justify-center hidden">×</button>
+                </div>
+                <div class="relative rounded-2xl border-2 border-navy-600 bg-navy-950 overflow-hidden aspect-square">
+                  <img id="emp-photo-preview-2" src="https://placehold.co/96x96/0B192C/FACC15?text=3" alt="Face 3" class="w-full h-full object-cover" />
+                  <button type="button" data-clear-photo="2" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-seacat-red/90 text-white text-[10px] font-black leading-none flex items-center justify-center hidden">×</button>
                 </div>
               </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <button type="button" id="btn-capture-emp-face" class="flex-1 px-3 py-2 rounded-xl bg-navy-700 hover:bg-navy-600 text-white text-xs font-bold">Capture Next from Camera</button>
+                <label class="flex-1 px-3 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-200 text-xs font-bold text-center cursor-pointer border border-navy-600">
+                  Upload Image
+                  <input type="file" id="emp-photo-upload" accept="image/*" class="hidden" />
+                </label>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-1">Saves up to 3 angles/lighting samples. Match threshold is set to ~90%.</p>
               <input type="hidden" id="emp-photo-data" />
             </div>
             <div class="flex gap-2 pt-2">
@@ -603,7 +614,7 @@
                   <th class="px-4 py-3">Date &amp; Time</th>
                   <th class="px-4 py-3">Employee</th>
                   <th class="px-4 py-3">Type</th>
-                  <th class="px-4 py-3">Method</th>
+                  <th class="px-4 py-3">Method &amp; Photo</th>
                   <th class="px-4 py-3">Holiday</th>
                   <th class="px-4 py-3 text-right">Action</th>
                 </tr>
@@ -846,44 +857,51 @@
         kioskPin: '',
         adminPinInput: '',
         matchedEmployee: null,
+        empFormPhotos: [null, null, null],
         cameraStream: null,
         autoScanTimer: null,
         confirmCallback: null
       };
 
-      const pad = (n) => String(n).padStart(2, '0');
       function toLocalDateStr(d = new Date()) {
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
       }
+
       function formatCurrency(val) {
-        return `EC$${Number(val || 0).toFixed(2)}`;
+        return `XCD $${Number(val || 0).toFixed(2)}`;
       }
+
       function findHolidayForDate(dateStr) {
         return state.holidays.find((h) => h.date === dateStr) || null;
       }
+
       function showToast(msg, type = 'info') {
         const container = document.getElementById('toast-container');
+        if (!container) return;
         const colors = {
-          success: 'bg-emerald-600 border-emerald-400 text-white',
-          error: 'bg-seacat-red border-red-400 text-white',
-          warning: 'bg-seacat-yellow border-amber-500 text-navy-950',
-          info: 'bg-navy-800 border-seacat-yellow text-white'
+          success: 'bg-emerald-600/95 border-emerald-400 text-white',
+          error: 'bg-seacat-red/95 border-red-400 text-white',
+          warning: 'bg-seacat-yellow/95 border-amber-400 text-navy-950',
+          info: 'bg-navy-800/95 border-navy-500 text-white'
         };
         const el = document.createElement('div');
-        el.className = `pointer-events-auto rounded-2xl border-2 px-4 py-3 text-sm font-bold shadow-2xl transition-all duration-300 ${colors[type] || colors.info}`;
+        el.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs sm:text-sm font-bold shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
         el.textContent = msg;
         container.appendChild(el);
         setTimeout(() => {
           el.style.opacity = '0';
           el.style.transform = 'translateY(-8px)';
           setTimeout(() => el.remove(), 300);
-        }, 3800);
+        }, 3200);
       }
 
-      function showConfirmModal(title, message, onConfirm, okLabel = 'Proceed') {
+      function showConfirmModal(title, message, onConfirm, okText = 'Proceed') {
         document.getElementById('confirm-title').textContent = title;
         document.getElementById('confirm-message').textContent = message;
-        document.getElementById('btn-confirm-ok').textContent = okLabel;
+        document.getElementById('btn-confirm-ok').textContent = okText;
         state.confirmCallback = onConfirm;
         document.getElementById('modal-confirm').classList.remove('hidden');
       }
@@ -893,30 +911,113 @@
         state.confirmCallback = null;
       }
 
-      /* =====================================================================
-       * 3. LIVE CLOCK, DATE & TODAY HOLIDAY CHECK
-       * ===================================================================== */
       function updateLiveClock() {
         const now = new Date();
-        document.getElementById('live-clock').textContent = now.toLocaleTimeString('en-US', {
-          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
-        });
-        document.getElementById('live-date').textContent = now.toLocaleDateString('en-US', {
-          weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
-        });
-        const todayHoliday = findHolidayForDate(toLocalDateStr(now));
+        const clockEl = document.getElementById('live-clock');
+        const dateEl = document.getElementById('live-date');
+        if (clockEl) {
+          clockEl.textContent = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+        if (dateEl) {
+          dateEl.textContent = now.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+        }
+        const holiday = findHolidayForDate(toLocalDateStr(now));
         const banner = document.getElementById('today-holiday-banner');
         const pill = document.getElementById('header-holiday-pill');
-        if (todayHoliday) {
-          banner.classList.remove('hidden');
-          pill.classList.remove('hidden');
-          document.getElementById('today-holiday-name').textContent = `${todayHoliday.name} (${todayHoliday.date})`;
+        if (holiday) {
+          if (banner) {
+            document.getElementById('today-holiday-name').textContent = holiday.name;
+            banner.classList.remove('hidden');
+          }
+          if (pill) pill.classList.remove('hidden');
         } else {
-          banner.classList.add('hidden');
-          pill.classList.add('hidden');
+          if (banner) banner.classList.add('hidden');
+          if (pill) pill.classList.add('hidden');
         }
       }
 
+      function captureCurrentVideoDataURL(quality = 0.68) {
+        const video = document.getElementById('kiosk-video');
+        if (!video || !video.videoWidth) return null;
+        const canvas = document.getElementById('kiosk-snapshot-canvas');
+        canvas.width = 320;
+        canvas.height = 240;
+        const ctx = canvas.getContext('2d');
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', quality);
+      }
+
+      function renderEmpFormPhotos() {
+        for (let i = 0; i < 3; i++) {
+          const img = document.getElementById(`emp-photo-preview-${i}`);
+          const clearBtn = document.querySelector(`[data-clear-photo="${i}"]`);
+          const val = state.empFormPhotos[i];
+          if (val) {
+            img.src = val;
+            clearBtn.classList.remove('hidden');
+          } else {
+            img.src = `https://placehold.co/96x96/0B192C/FACC15?text=${i + 1}`;
+            clearBtn.classList.add('hidden');
+          }
+        }
+        document.getElementById('emp-photo-data').value = state.empFormPhotos.find(Boolean) || '';
+      }
+
+      function addPhotoToEmpForm(dataUrl) {
+        if (!dataUrl) return;
+        const emptyIdx = state.empFormPhotos.findIndex((p) => !p);
+        const targetIdx = emptyIdx !== -1 ? emptyIdx : 2;
+        state.empFormPhotos[targetIdx] = dataUrl;
+        renderEmpFormPhotos();
+        showToast(`Saved reference photo #${targetIdx + 1} of 3!`, 'success');
+      }
+
+      async function cleanupOldVerificationPhotos(maxDays = 60) {
+        const cutoffMs = Date.now() - maxDays * 24 * 60 * 60 * 1000;
+        let cleaned = 0;
+        for (const p of state.punches) {
+          if (p.verifyPhoto && new Date(p.timestamp).getTime() < cutoffMs) {
+            delete p.verifyPhoto;
+            await dbPut('punches', p);
+            cleaned++;
+          }
+        }
+        if (cleaned > 0) {
+          console.log(`Auto-cleaned ${cleaned} verification photo(s) older than ${maxDays} days.`);
+        }
+      }
+
+      async function runFaceMatch(manual = false) {
+        const video = document.getElementById('kiosk-video');
+        if (!video || !video.videoWidth) { if (manual) showToast('Camera is not active yet.', 'warning'); return; }
+        const enrolled = state.employees.filter((e) => (Array.isArray(e.faceSigs) && e.faceSigs.length > 0) || (e.faceSig && e.faceSig.length > 0));
+        if (enrolled.length === 0) { if (manual) showToast('No employee face references enrolled yet.', 'info'); return; }
+        const liveSig = await computeImageSignature(video);
+        let bestEmp = null, bestScore = 0;
+        for (const emp of enrolled) {
+          const sigs = Array.isArray(emp.faceSigs) && emp.faceSigs.length > 0 ? emp.faceSigs : (emp.faceSig ? [emp.faceSig] : []);
+          let empBest = 0;
+          for (const sig of sigs) {
+            const score = compareSignatures(liveSig, sig);
+            if (score > empBest) empBest = score;
+          }
+          if (empBest > bestScore) { bestScore = empBest; bestEmp = emp; }
+        }
+        const badge = document.getElementById('face-match-badge');
+        if (bestEmp && bestScore >= 88) {
+          state.matchedEmployee = bestEmp;
+          badge.classList.remove('hidden');
+          document.getElementById('face-match-thumb').src = bestEmp.photo || (bestEmp.photos && bestEmp.photos[0]) || 'https://placehold.co/64x64/0B192C/FACC15?text=SC';
+          document.getElementById('face-match-name').textContent = bestEmp.name;
+          document.getElementById('face-match-meta').textContent = `ID ${bestEmp.pin} • Confidence ${bestScore}%`;
+          if (manual) { state.kioskPin = bestEmp.pin; renderKioskPin(); showToast(`Matched ${bestEmp.name} (${bestScore}%)`, 'success'); }
+        } else {
+          badge.classList.add('hidden');
+          if (manual) showToast(`No match >= 88% (best: ${bestScore}%). Please enter your 4-digit PIN.`, 'warning');
+        }
+      }
       /* =====================================================================
        * 4. CAMERA & LOCAL FACE RECOGNITION
        * ===================================================================== */
@@ -975,44 +1076,6 @@
         let diff = 0;
         for (let i = 0; i < a.length; i++) diff += Math.abs(a[i] - b[i]);
         return Math.max(0, Math.round((1 - (diff / a.length) / 255) * 100));
-      }
-
-      function captureCurrentVideoDataURL() {
-        const video = document.getElementById('kiosk-video');
-        if (!video || !video.videoWidth) return null;
-        const canvas = document.getElementById('kiosk-snapshot-canvas');
-        canvas.width = 320;
-        canvas.height = 240;
-        const ctx = canvas.getContext('2d');
-        ctx.translate(canvas.width, 0);
-        ctx.scale(-1, 1);
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        return canvas.toDataURL('image/jpeg', 0.78);
-      }
-
-      async function runFaceMatch(manual = false) {
-        const video = document.getElementById('kiosk-video');
-        if (!video || !video.videoWidth) { if (manual) showToast('Camera is not active yet.', 'warning'); return; }
-        const enrolled = state.employees.filter((e) => e.faceSig && e.faceSig.length > 0);
-        if (enrolled.length === 0) { if (manual) showToast('No employee face references enrolled yet.', 'info'); return; }
-        const liveSig = await computeImageSignature(video);
-        let bestEmp = null, bestScore = 0;
-        for (const emp of enrolled) {
-          const score = compareSignatures(liveSig, emp.faceSig);
-          if (score > bestScore) { bestScore = score; bestEmp = emp; }
-        }
-        const badge = document.getElementById('face-match-badge');
-        if (bestEmp && bestScore >= 78) {
-          state.matchedEmployee = bestEmp;
-          badge.classList.remove('hidden');
-          document.getElementById('face-match-thumb').src = bestEmp.photo || 'https://placehold.co/64x64/0B192C/FACC15?text=SC';
-          document.getElementById('face-match-name').textContent = bestEmp.name;
-          document.getElementById('face-match-meta').textContent = `ID ${bestEmp.pin} • Confidence ${bestScore}%`;
-          if (manual) { state.kioskPin = bestEmp.pin; renderKioskPin(); showToast(`Matched ${bestEmp.name} (${bestScore}%)`, 'success'); }
-        } else {
-          badge.classList.add('hidden');
-          if (manual) showToast('No strong face match found. Please enter your 4-digit PIN.', 'warning');
-        }
       }
 
       function startAutoFaceScan() {
@@ -1084,6 +1147,11 @@
         const now = extra.timestamp ? new Date(extra.timestamp) : new Date();
         const dateStr = toLocalDateStr(now);
         const holiday = findHolidayForDate(dateStr);
+        // Auto-capture compressed verification photo for PIN punches (anti-buddy punching)
+        let verifyPhoto = extra.verifyPhoto || null;
+        if (!verifyPhoto && method === 'PIN') {
+          verifyPhoto = captureCurrentVideoDataURL(0.62);
+        }
         const punch = {
           id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           employeeId: employee.id,
@@ -1093,6 +1161,7 @@
           timestamp: now.toISOString(),
           date: dateStr,
           method,
+          verifyPhoto: verifyPhoto || undefined,
           isHoliday: Boolean(holiday),
           holidayName: holiday ? holiday.name : '',
           status: extra.status || 'Approved',
@@ -1107,7 +1176,8 @@
         const labels = { IN: 'CLOCKED IN', OUT: 'CLOCKED OUT', BREAK_START: 'MEAL BREAK STARTED', BREAK_END: 'SHIFT RESUMED' };
         const label = labels[type] || type;
         const holText = holiday ? ` • ${holiday.name} (2×)` : '';
-        setKioskFeedback(`✓ ${employee.name} ${label} at ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}${holText}`, 'success');
+        const photoNote = verifyPhoto ? ' • 📷 Photo saved' : '';
+        setKioskFeedback(`✓ ${employee.name} ${label} at ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}${holText}${photoNote}`, 'success');
         showToast(`${employee.name} ${label}`, 'success');
       }
 
@@ -1416,8 +1486,9 @@
             document.getElementById('emp-rate').value = emp.rate;
             document.getElementById('emp-nis').value = emp.nisNumber || '';
             document.getElementById('emp-email').value = emp.email || '';
-            document.getElementById('emp-photo-data').value = emp.photo || '';
-            document.getElementById('emp-photo-preview').src = emp.photo || 'https://placehold.co/96x96/0B192C/FACC15?text=FACE';
+            const loaded = Array.isArray(emp.photos) && emp.photos.length > 0 ? emp.photos : (emp.photo ? [emp.photo] : []);
+            state.empFormPhotos = [loaded[0] || null, loaded[1] || null, loaded[2] || null];
+            renderEmpFormPhotos();
           };
         });
         container.querySelectorAll('[data-del-emp]').forEach((btn) => {
@@ -1521,7 +1592,12 @@
             <td class="px-4 py-2.5 text-xs font-medium text-slate-200 whitespace-nowrap">${new Date(p.timestamp).toLocaleString()}${p.note ? `<div class="text-[10px] text-amber-300">${p.note}</div>` : ''}</td>
             <td class="px-4 py-2.5 font-bold text-white">${p.employeeName} <span class="text-xs text-slate-400">(${p.employeePin})</span></td>
             <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded text-xs font-black ${p.type === 'IN' ? 'bg-emerald-600/30 text-emerald-300' : p.type.startsWith('BREAK') ? 'bg-amber-500/30 text-amber-200' : 'bg-seacat-red/30 text-red-200'}">${p.type}</span>${p.status === 'Pending Approval' ? ' <span class="text-[10px] text-seacat-yellow font-bold">PENDING</span>' : ''}</td>
-            <td class="px-4 py-2.5 text-xs text-slate-300">${p.method}</td>
+            <td class="px-4 py-2.5 text-xs text-slate-300">
+              <div class="flex items-center gap-2">
+                <span>${p.method}</span>
+                ${p.verifyPhoto ? `<img src="${p.verifyPhoto}" alt="PIN check" title="PIN Verification Photo (auto-deleted after 60 days)" class="w-10 h-8 rounded object-cover border border-seacat-yellow/70" />` : ''}
+              </div>
+            </td>
             <td class="px-4 py-2.5 text-xs text-seacat-yellow font-bold">${p.isHoliday ? `2× ${p.holidayName}` : '—'}</td>
             <td class="px-4 py-2.5 text-right space-x-2">
               <button type="button" data-edit-punch="${p.id}" class="text-xs font-bold text-seacat-yellow hover:underline">Edit</button>
@@ -1693,25 +1769,31 @@
         document.getElementById('btn-copy-email-body').addEventListener('click', () => { document.getElementById('email-report-body').select(); document.execCommand('copy'); showToast('Payroll summary copied!', 'success'); });
 
         document.getElementById('btn-gen-emp-pin').addEventListener('click', () => { document.getElementById('emp-pin').value = generateUniqueEmpPin(); });
+        document.querySelectorAll('[data-clear-photo]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.clearPhoto);
+            state.empFormPhotos[idx] = null;
+            renderEmpFormPhotos();
+          });
+        });
         document.getElementById('btn-capture-emp-face').addEventListener('click', () => {
-          const dataUrl = captureCurrentVideoDataURL();
+          const dataUrl = captureCurrentVideoDataURL(0.78);
           if (!dataUrl) { showToast('Start kiosk camera first to capture a face.', 'warning'); return; }
-          document.getElementById('emp-photo-data').value = dataUrl;
-          document.getElementById('emp-photo-preview').src = dataUrl;
-          showToast('Face snapshot captured!', 'success');
+          addPhotoToEmpForm(dataUrl);
         });
         document.getElementById('emp-photo-upload').addEventListener('change', (e) => {
           const file = e.target.files[0]; if (!file) return;
           const reader = new FileReader();
-          reader.onload = () => { document.getElementById('emp-photo-data').value = reader.result; document.getElementById('emp-photo-preview').src = reader.result; };
+          reader.onload = () => { addPhotoToEmpForm(reader.result); };
           reader.readAsDataURL(file);
+          e.target.value = '';
         });
         document.getElementById('btn-emp-reset').addEventListener('click', () => {
           document.getElementById('employee-form').reset();
           document.getElementById('emp-form-title').textContent = 'Add Employee';
           document.getElementById('emp-editing-id').value = '';
-          document.getElementById('emp-photo-data').value = '';
-          document.getElementById('emp-photo-preview').src = 'https://placehold.co/96x96/0B192C/FACC15?text=FACE';
+          state.empFormPhotos = [null, null, null];
+          renderEmpFormPhotos();
           document.getElementById('emp-pin').value = generateUniqueEmpPin();
         });
         document.getElementById('employee-form').addEventListener('submit', async (e) => {
@@ -1722,17 +1804,19 @@
           const rate = parseFloat(document.getElementById('emp-rate').value) || 0;
           const nisNumber = document.getElementById('emp-nis').value.trim();
           const email = document.getElementById('emp-email').value.trim();
-          const photo = document.getElementById('emp-photo-data').value;
+          const photos = state.empFormPhotos.filter(Boolean);
+          const photo = photos[0] || '';
           if (!/^\d{4}$/.test(pin)) { showToast('ID / PIN must be exactly 4 digits.', 'error'); return; }
           const dup = state.employees.find((x) => x.pin === pin && x.id !== editingId);
           if (dup) { showToast(`PIN ${pin} is already assigned to ${dup.name}.`, 'error'); return; }
-          let faceSig = null;
-          if (photo) {
-            const img = new Image(); img.src = photo;
+          const faceSigs = [];
+          for (const ph of photos) {
+            const img = new Image(); img.src = ph;
             await new Promise((r) => { img.onload = r; img.onerror = r; });
-            if (img.naturalWidth > 0) faceSig = await computeImageSignature(img);
+            if (img.naturalWidth > 0) faceSigs.push(await computeImageSignature(img));
           }
-          const emp = { id: editingId || `emp-${Date.now()}`, pin, name, rate, nisNumber, email, photo, faceSig };
+          const faceSig = faceSigs[0] || null;
+          const emp = { id: editingId || `emp-${Date.now()}`, pin, name, rate, nisNumber, email, photo, photos, faceSig, faceSigs };
           await dbPut('employees', emp);
           if (editingId) state.employees = state.employees.map((x) => (x.id === editingId ? emp : x));
           else state.employees.push(emp);
@@ -1847,6 +1931,7 @@
         state.employees = await dbGetAll('employees');
         state.punches = await dbGetAll('punches');
         state.holidays = await dbGetAll('holidays');
+        await cleanupOldVerificationPhotos(60);
         state.finalizedPayrolls = await getSetting('finalizedPayrolls', []);
         state.adminPin = await getSetting('adminPin', '1234');
         state.reportEmail = await getSetting('reportEmail', '');
